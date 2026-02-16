@@ -170,7 +170,7 @@ export default function Home() {
         <footer className="border-t-2 border-primary bg-card/80 backdrop-blur-sm mt-12">
           <div className="container py-4">
             <p className="text-center text-xs text-muted-foreground tracking-widest">
-              CHEMLAB PRO v1.0 | RETRO-FUTURISTIC COMPUTING SYSTEM | © 2026
+              CHEMLAB PRO v2.1 | RETRO-FUTURISTIC COMPUTING SYSTEM | © 2026
             </p>
           </div>
         </footer>

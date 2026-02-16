@@ -1,6 +1,6 @@
 /*
-Design: Retro-futuristic dilution calculator with serial dilution mode
-Formula: C₁ × V₁ = C₂ × V₂
+Design Philosophy: Retro-Futurism with 1980s Scientific Computing Aesthetic
+Dilution Calculator - C₁×V₁ = C₂×V₂ formula with serial dilution support
 */
 
 import { useState } from "react";
@@ -10,17 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Calculator } from "lucide-react";
 
-type Target = "C1" | "V1" | "C2" | "V2";
-type ConcentrationUnit = "mol/L" | "g/L" | "mg/mL";
-type VolumeUnit = "L" | "mL" | "μL";
+type ConcentrationUnit = "mol/L" | "mmol/L" | "mg/mL" | "µg/mL";
+type VolumeUnit = "L" | "mL" | "µL";
+type SolveFor = "C1" | "V1" | "C2" | "V2";
 
 export default function DilutionCalculator() {
   const { addEntry } = useCalculationHistory();
   
   // Single dilution state
-  const [target, setTarget] = useState<Target>("C2");
+  const [solveFor, setSolveFor] = useState<SolveFor>("C2");
   const [c1, setC1] = useState<string>("5.0");
   const [v1, setV1] = useState<string>("50");
   const [c2, setC2] = useState<string>("");
@@ -28,100 +27,90 @@ export default function DilutionCalculator() {
   const [concUnit, setConcUnit] = useState<ConcentrationUnit>("mol/L");
   const [volUnit, setVolUnit] = useState<VolumeUnit>("mL");
   const [result, setResult] = useState<number | null>(null);
-  
-  // Serial dilution state
-  const [serialStartConc, setSerialStartConc] = useState<string>("100");
-  const [serialFactor, setSerialFactor] = useState<string>("2");
-  const [serialSteps, setSerialSteps] = useState<string>("5");
-  const [serialResults, setSerialResults] = useState<Array<{step: number, concentration: number}>>([]);
 
-  const calculate = () => {
+  // Serial dilution state
+  const [startConc, setStartConc] = useState<string>("100");
+  const [finalConc, setFinalConc] = useState<string>("1");
+  const [numSteps, setNumSteps] = useState<string>("5");
+  const [serialConcUnit, setSerialConcUnit] = useState<ConcentrationUnit>("mol/L");
+  const [serialSeries, setSerialSeries] = useState<{ step: number; concentration: number }[]>([]);
+  const [dilutionFactor, setDilutionFactor] = useState<number | null>(null);
+
+  const calculateSingleDilution = () => {
     const c1Val = parseFloat(c1);
     const v1Val = parseFloat(v1);
     const c2Val = parseFloat(c2);
     const v2Val = parseFloat(v2);
 
-    let calculatedValue: number;
+    let resultValue: number;
+    let resultLabel: string;
 
-    switch (target) {
+    switch (solveFor) {
       case "C1":
-        if (!isNaN(c2Val) && !isNaN(v1Val) && !isNaN(v2Val)) {
-          calculatedValue = (c2Val * v2Val) / v1Val;
-          const resultValue = parseFloat(calculatedValue.toFixed(4));
-          setResult(resultValue);
-          addEntry({
-            type: "dilution",
-            inputs: { target, c2: c2Val, v1: v1Val, v2: v2Val },
-            result: `C₁ = ${resultValue} ${concUnit}`
-          });
-        }
+        // C1 = (C2 × V2) / V1
+        resultValue = (c2Val * v2Val) / v1Val;
+        resultLabel = `C₁ = ${resultValue.toFixed(3)} ${concUnit}`;
         break;
       case "V1":
-        if (!isNaN(c1Val) && !isNaN(c2Val) && !isNaN(v2Val)) {
-          calculatedValue = (c2Val * v2Val) / c1Val;
-          const resultValue = parseFloat(calculatedValue.toFixed(4));
-          setResult(resultValue);
-          addEntry({
-            type: "dilution",
-            inputs: { target, c1: c1Val, c2: c2Val, v2: v2Val },
-            result: `V₁ = ${resultValue} ${volUnit}`
-          });
-        }
+        // V1 = (C2 × V2) / C1
+        resultValue = (c2Val * v2Val) / c1Val;
+        resultLabel = `V₁ = ${resultValue.toFixed(3)} ${volUnit}`;
         break;
       case "C2":
-        if (!isNaN(c1Val) && !isNaN(v1Val) && !isNaN(v2Val)) {
-          calculatedValue = (c1Val * v1Val) / v2Val;
-          const resultValue = parseFloat(calculatedValue.toFixed(4));
-          setResult(resultValue);
-          addEntry({
-            type: "dilution",
-            inputs: { target, c1: c1Val, v1: v1Val, v2: v2Val },
-            result: `C₂ = ${resultValue} ${concUnit}`
-          });
-        }
+        // C2 = (C1 × V1) / V2
+        resultValue = (c1Val * v1Val) / v2Val;
+        resultLabel = `C₂ = ${resultValue.toFixed(3)} ${concUnit}`;
         break;
       case "V2":
-        if (!isNaN(c1Val) && !isNaN(v1Val) && !isNaN(c2Val)) {
-          calculatedValue = (c1Val * v1Val) / c2Val;
-          const resultValue = parseFloat(calculatedValue.toFixed(4));
-          setResult(resultValue);
-          addEntry({
-            type: "dilution",
-            inputs: { target, c1: c1Val, v1: v1Val, c2: c2Val },
-            result: `V₂ = ${resultValue} ${volUnit}`
-          });
-        }
+        // V2 = (C1 × V1) / C2
+        resultValue = (c1Val * v1Val) / c2Val;
+        resultLabel = `V₂ = ${resultValue.toFixed(3)} ${volUnit}`;
         break;
     }
+
+    setResult(resultValue);
+    
+    // Add to history
+    addEntry({
+      type: "dilution",
+      inputs: { C1: c1Val, V1: v1Val, C2: c2Val, V2: v2Val, solveFor },
+      result: resultLabel
+    });
   };
 
   const calculateSerialDilution = () => {
-    const startConc = parseFloat(serialStartConc);
-    const factor = parseFloat(serialFactor);
-    const steps = parseInt(serialSteps);
+    const start = parseFloat(startConc);
+    const final = parseFloat(finalConc);
+    const steps = parseInt(numSteps);
 
-    if (isNaN(startConc) || isNaN(factor) || isNaN(steps) || factor <= 0 || steps <= 0) {
+    if (start <= 0 || final <= 0 || steps < 2 || final >= start) {
       return;
     }
 
-    const results = [];
+    // Calculate dilution factor: factor = (C_start / C_final)^(1/(steps-1))
+    const factor = Math.pow(start / final, 1 / (steps - 1));
+    setDilutionFactor(factor);
+
+    // Generate series
+    const series: { step: number; concentration: number }[] = [];
     for (let i = 0; i < steps; i++) {
-      const concentration = startConc / Math.pow(factor, i);
-      results.push({ step: i + 1, concentration: parseFloat(concentration.toFixed(4)) });
+      const concentration = start / Math.pow(factor, i);
+      series.push({ step: i + 1, concentration });
     }
 
-    setSerialResults(results);
-    
+    setSerialSeries(series);
+
+    // Add to history
     addEntry({
       type: "serial_dilution",
-      inputs: { startConc, factor, steps },
-      result: `${steps} steps, ${factor}x dilution from ${startConc} ${concUnit}`
+      inputs: { startConc: start, finalConc: final, steps, unit: serialConcUnit },
+      result: `${steps} steps, dilution factor: ${factor.toFixed(3)}`
     });
   };
 
   return (
     <Tabs defaultValue="single" className="w-full">
-      <TabsList className="grid w-full grid-cols-2 bg-secondary/50 border border-primary/30 p-1 mb-6">
+      <TabsList className="grid w-full grid-cols-2 bg-card/50">
         <TabsTrigger 
           value="single"
           className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:neon-glow font-bold text-xs tracking-wider"
@@ -132,94 +121,90 @@ export default function DilutionCalculator() {
           value="serial"
           className="data-[state=active]:bg-accent data-[state=active]:text-accent-foreground font-bold text-xs tracking-wider"
           style={{
-            boxShadow: "data-[state=active]:0 0 10px var(--color-neon-orange)"
+            boxShadow: 'var(--state) === "active" ? 0 0 10px var(--color-neon-orange) : none'
           }}
         >
           SERIAL DILUTION
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="single" className="space-y-6">
+      <TabsContent value="single" className="mt-6">
         {/* Formula Display */}
-        <div className="border border-primary/50 bg-primary/10 p-4 text-center">
-          <p className="text-primary font-bold text-lg mono-display neon-glow">
+        <div className="mb-6 p-4 bg-primary/10 border border-primary rounded text-center">
+          <p className="text-primary font-mono text-lg tracking-wider neon-glow">
             C₁ × V₁ = C₂ × V₂
           </p>
         </div>
 
-        {/* Target Selector */}
-        <div className="border border-accent/50 bg-accent/10 p-4 space-y-3">
-          <Label className="text-xs text-accent tracking-widest">CALCULATE:</Label>
+        {/* Solve For Selection */}
+        <div className="mb-6 p-3 bg-card/30 border border-accent/30 rounded">
+          <Label className="text-accent text-xs tracking-wider mb-2 block">CALCULATE</Label>
           <div className="grid grid-cols-4 gap-2">
-            {(["C1", "V1", "C2", "V2"] as Target[]).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTarget(t)}
-                className={`py-3 px-2 border-2 font-bold text-sm transition-all ${
-                  target === t
-                    ? "bg-accent text-accent-foreground border-accent"
-                    : "bg-secondary/50 text-accent border-accent/30 hover:border-accent"
-                }`}
-                style={
-                  target === t
-                    ? {
-                        boxShadow: "0 0 10px var(--color-neon-orange)",
-                      }
-                    : {}
-                }
+            {(['C1', 'V1', 'C2', 'V2'] as SolveFor[]).map((option) => (
+              <Button
+                key={option}
+                variant={solveFor === option ? "default" : "outline"}
+                onClick={() => setSolveFor(option)}
+                className={solveFor === option ? "neon-glow bg-accent hover:bg-accent/90" : ""}
+                style={solveFor === option ? {
+                  boxShadow: `
+                    0 0 5px var(--color-neon-orange),
+                    0 0 10px var(--color-neon-orange)
+                  `
+                } : {}}
               >
-                {t === "C1" ? "C₁" : t === "C2" ? "C₂" : t === "V1" ? "V₁" : "V₂"}
-              </button>
+                {option === 'C1' ? 'C₁' : option === 'C2' ? 'C₂' : option === 'V1' ? 'V₁' : 'V₂'}
+              </Button>
             ))}
           </div>
         </div>
 
         {/* Initial Solution (C₁, V₁) */}
-        <div className="space-y-3">
-          <Label className="text-xs text-primary tracking-widest flex items-center gap-2">
-            <span className="w-2 h-2 bg-primary rounded-full" />
-            INITIAL SOLUTION (C₁, V₁)
-          </Label>
-          
-          <div className="space-y-2">
-            <div className="flex gap-2">
+        <div className="mb-4">
+          <Label className="text-primary text-xs tracking-wider mb-2 block">● INITIAL SOLUTION (C₁, V₁)</Label>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
               <Input
                 type="number"
+                placeholder="C₁"
                 value={c1}
                 onChange={(e) => setC1(e.target.value)}
-                disabled={target === "C1"}
-                className="flex-1 bg-black border-2 border-primary/50 text-primary mono-display text-lg font-bold disabled:opacity-50"
-                placeholder="C₁"
+                disabled={solveFor === "C1"}
+                className="bg-background/50 border-primary/50 text-primary font-mono"
               />
+            </div>
+            <div>
               <Select value={concUnit} onValueChange={(v) => setConcUnit(v as ConcentrationUnit)}>
-                <SelectTrigger className="w-32 bg-secondary border-2 border-primary/50 text-primary font-bold">
+                <SelectTrigger className="bg-background/50 border-primary/50 text-primary font-mono">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="mol/L">mol/L</SelectItem>
-                  <SelectItem value="g/L">g/L</SelectItem>
+                  <SelectItem value="mmol/L">mmol/L</SelectItem>
                   <SelectItem value="mg/mL">mg/mL</SelectItem>
+                  <SelectItem value="µg/mL">µg/mL</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            
-            <div className="flex gap-2">
+            <div>
               <Input
                 type="number"
+                placeholder="V₁"
                 value={v1}
                 onChange={(e) => setV1(e.target.value)}
-                disabled={target === "V1"}
-                className="flex-1 bg-black border-2 border-primary/50 text-primary mono-display text-lg font-bold disabled:opacity-50"
-                placeholder="V₁"
+                disabled={solveFor === "V1"}
+                className="bg-background/50 border-primary/50 text-primary font-mono"
               />
+            </div>
+            <div>
               <Select value={volUnit} onValueChange={(v) => setVolUnit(v as VolumeUnit)}>
-                <SelectTrigger className="w-32 bg-secondary border-2 border-primary/50 text-primary font-bold">
+                <SelectTrigger className="bg-background/50 border-primary/50 text-primary font-mono">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="L">L</SelectItem>
                   <SelectItem value="mL">mL</SelectItem>
-                  <SelectItem value="μL">μL</SelectItem>
+                  <SelectItem value="µL">µL</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -227,168 +212,175 @@ export default function DilutionCalculator() {
         </div>
 
         {/* Final Solution (C₂, V₂) */}
-        <div className="space-y-3">
-          <Label className="text-xs text-primary tracking-widest flex items-center gap-2">
-            <span className="w-2 h-2 bg-primary rounded-full" />
-            FINAL SOLUTION (C₂, V₂)
-          </Label>
-          
-          <div className="space-y-2">
-            <div className="flex gap-2">
-              <Input
-                type="number"
-                value={c2}
-                onChange={(e) => setC2(e.target.value)}
-                disabled={target === "C2"}
-                className="flex-1 bg-black border-2 border-primary/50 text-primary mono-display text-lg font-bold disabled:opacity-50"
-                placeholder="C₂"
-              />
-              <div className="w-32 bg-secondary border-2 border-primary/50 text-primary font-bold flex items-center justify-center px-3">
-                {concUnit}
-              </div>
+        <div className="mb-6">
+          <Label className="text-primary text-xs tracking-wider mb-2 block">● FINAL SOLUTION (C₂, V₂)</Label>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              type="number"
+              placeholder="C₂"
+              value={c2}
+              onChange={(e) => setC2(e.target.value)}
+              disabled={solveFor === "C2"}
+              className="bg-background/50 border-primary/50 text-primary font-mono"
+            />
+            <div className="text-primary font-mono flex items-center pl-3 bg-background/50 border border-primary/50 rounded">
+              {concUnit}
             </div>
-            
-            <div className="flex gap-2">
-              <Input
-                type="number"
-                value={v2}
-                onChange={(e) => setV2(e.target.value)}
-                disabled={target === "V2"}
-                className="flex-1 bg-black border-2 border-primary/50 text-primary mono-display text-lg font-bold disabled:opacity-50"
-                placeholder="V₂"
-              />
-              <div className="w-32 bg-secondary border-2 border-primary/50 text-primary font-bold flex items-center justify-center px-3">
-                {volUnit}
-              </div>
+            <Input
+              type="number"
+              placeholder="V₂"
+              value={v2}
+              onChange={(e) => setV2(e.target.value)}
+              disabled={solveFor === "V2"}
+              className="bg-background/50 border-primary/50 text-primary font-mono"
+            />
+            <div className="text-primary font-mono flex items-center pl-3 bg-background/50 border border-primary/50 rounded">
+              {volUnit}
             </div>
           </div>
         </div>
 
         {/* Calculate Button */}
-        <Button
-          onClick={calculate}
-          className="w-full bg-primary text-primary-foreground hover:bg-primary/80 font-bold text-sm tracking-widest py-6 neon-border"
+        <Button 
+          onClick={calculateSingleDilution}
+          className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold tracking-wider neon-glow"
+          style={{
+            boxShadow: `
+              0 0 10px var(--color-cyan),
+              0 0 20px var(--color-cyan),
+              inset 0 0 10px var(--color-cyan)
+            `
+          }}
         >
-          <Calculator className="w-5 h-5 mr-2" />
-          CALCULATE {target === "C1" ? "C₁" : target === "C2" ? "C₂" : target === "V1" ? "V₁" : "V₂"}
+          📊 CALCULATE {solveFor === 'C1' ? 'C₁' : solveFor === 'C2' ? 'C₂' : solveFor === 'V1' ? 'V₁' : 'V₂'}
         </Button>
 
         {/* Result Display */}
         {result !== null && (
-          <div className="border-2 border-terminal-green bg-terminal-green/10 p-6 space-y-2 animate-in fade-in duration-300"
-            style={{
-              boxShadow: `
-                0 0 10px var(--color-terminal-green),
-                inset 0 0 10px var(--color-terminal-green)
-              `
-            }}
-          >
-            <p className="text-xs text-terminal-green tracking-widest">
-              {target === "C1" ? "C₁" : target === "C2" ? "C₂" : target === "V1" ? "V₁" : "V₂"} RESULT
+          <div className="mt-6 p-6 bg-card border-2 border-success rounded">
+            <p className="text-xs text-success/70 tracking-wider mb-2">
+              {solveFor === 'C1' ? 'C₁ RESULT' : solveFor === 'C2' ? 'C₂ RESULT' : solveFor === 'V1' ? 'V₁ RESULT' : 'V₂ RESULT'}
             </p>
-            <p className="text-5xl font-bold mono-display text-terminal-green"
-              style={{
-                textShadow: `
-                  0 0 10px var(--color-terminal-green),
-                  0 0 20px var(--color-terminal-green)
-                `
-              }}
-            >
-              {result}
+            <p className="text-4xl font-bold text-success font-mono tracking-wider neon-glow-green">
+              {result.toFixed(3)}
             </p>
-            <p className="text-lg text-terminal-green font-bold">
-              {target === "C1" || target === "C2" ? concUnit : volUnit}
+            <p className="text-success font-mono mt-2">
+              {solveFor === 'C1' || solveFor === 'C2' ? concUnit : volUnit}
             </p>
           </div>
         )}
       </TabsContent>
 
-      <TabsContent value="serial" className="space-y-6">
-        {/* Info */}
-        <div className="border border-accent/50 bg-accent/10 p-4">
-          <p className="text-xs text-accent tracking-widest mb-2">SERIAL DILUTION</p>
-          <p className="text-xs text-muted-foreground">
-            Calculate a series of dilutions with a constant dilution factor. 
-            Each step dilutes the previous concentration by the specified factor.
+      <TabsContent value="serial" className="mt-6">
+        {/* Serial Dilution Description */}
+        <div className="mb-6 p-4 bg-card/30 border border-accent/30 rounded">
+          <p className="text-xs text-accent/70 tracking-wide">
+            SERIAL DILUTION
+          </p>
+          <p className="text-xs text-muted-foreground mt-2">
+            Calculate a series of dilutions from starting to final concentration.
+            The dilution factor is automatically computed.
           </p>
         </div>
 
         {/* Inputs */}
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label className="text-xs text-accent tracking-widest">STARTING CONCENTRATION</Label>
-            <div className="flex gap-2">
+        <div className="space-y-4 mb-6">
+          <div>
+            <Label className="text-accent text-xs tracking-wider mb-2 block">STARTING CONCENTRATION</Label>
+            <div className="grid grid-cols-2 gap-3">
               <Input
                 type="number"
-                value={serialStartConc}
-                onChange={(e) => setSerialStartConc(e.target.value)}
-                className="flex-1 bg-black border-2 border-accent/50 text-accent mono-display text-lg font-bold"
                 placeholder="100"
+                value={startConc}
+                onChange={(e) => setStartConc(e.target.value)}
+                className="bg-background/50 border-accent/50 text-accent font-mono"
               />
-              <Select value={concUnit} onValueChange={(v) => setConcUnit(v as ConcentrationUnit)}>
-                <SelectTrigger className="w-32 bg-secondary border-2 border-accent/50 text-accent font-bold">
+              <Select value={serialConcUnit} onValueChange={(v) => setSerialConcUnit(v as ConcentrationUnit)}>
+                <SelectTrigger className="bg-background/50 border-accent/50 text-accent font-mono">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="mol/L">mol/L</SelectItem>
-                  <SelectItem value="g/L">g/L</SelectItem>
+                  <SelectItem value="mmol/L">mmol/L</SelectItem>
                   <SelectItem value="mg/mL">mg/mL</SelectItem>
+                  <SelectItem value="µg/mL">µg/mL</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label className="text-xs text-accent tracking-widest">DILUTION FACTOR</Label>
-            <Input
-              type="number"
-              value={serialFactor}
-              onChange={(e) => setSerialFactor(e.target.value)}
-              className="bg-black border-2 border-accent/50 text-accent mono-display text-lg font-bold"
-              placeholder="2"
-            />
-            <p className="text-xs text-muted-foreground">Each step divides concentration by this factor</p>
+          <div>
+            <Label className="text-accent text-xs tracking-wider mb-2 block">FINAL CONCENTRATION</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                type="number"
+                placeholder="1"
+                value={finalConc}
+                onChange={(e) => setFinalConc(e.target.value)}
+                className="bg-background/50 border-accent/50 text-accent font-mono"
+              />
+              <div className="text-accent font-mono flex items-center pl-3 bg-background/50 border border-accent/50 rounded">
+                {serialConcUnit}
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <Label className="text-xs text-accent tracking-widest">NUMBER OF STEPS</Label>
+          <div>
+            <Label className="text-accent text-xs tracking-wider mb-2 block">NUMBER OF STEPS</Label>
             <Input
               type="number"
-              value={serialSteps}
-              onChange={(e) => setSerialSteps(e.target.value)}
-              className="bg-black border-2 border-accent/50 text-accent mono-display text-lg font-bold"
               placeholder="5"
+              value={numSteps}
+              onChange={(e) => setNumSteps(e.target.value)}
+              className="bg-background/50 border-accent/50 text-accent font-mono"
             />
+            <p className="text-xs text-muted-foreground mt-1">
+              Each step dilutes the previous concentration by this factor
+            </p>
           </div>
         </div>
 
         {/* Calculate Button */}
-        <Button
+        <Button 
           onClick={calculateSerialDilution}
-          className="w-full bg-accent text-accent-foreground hover:bg-accent/80 font-bold text-sm tracking-widest py-6"
-          style={{ boxShadow: "0 0 10px var(--color-neon-orange)" }}
+          className="w-full bg-accent hover:bg-accent/90 text-accent-foreground font-bold tracking-wider"
+          style={{
+            boxShadow: `
+              0 0 10px var(--color-neon-orange),
+              0 0 20px var(--color-neon-orange),
+              inset 0 0 10px var(--color-neon-orange)
+            `
+          }}
         >
-          <Calculator className="w-5 h-5 mr-2" />
-          CALCULATE SERIES
+          🧪 CALCULATE SERIES
         </Button>
 
-        {/* Results Table */}
-        {serialResults.length > 0 && (
-          <div className="border-2 border-terminal-green bg-terminal-green/10 p-4 space-y-3"
-            style={{
-              boxShadow: `
-                0 0 10px var(--color-terminal-green),
-                inset 0 0 10px var(--color-terminal-green)
-              `
-            }}
-          >
-            <p className="text-xs text-terminal-green tracking-widest">DILUTION SERIES</p>
-            <div className="space-y-1 max-h-64 overflow-y-auto">
-              {serialResults.map((item) => (
-                <div key={item.step} className="flex items-center justify-between bg-black/50 border border-terminal-green/30 p-2">
-                  <span className="text-sm text-terminal-green font-bold">STEP {item.step}</span>
-                  <span className="text-lg mono-display text-terminal-green font-bold">
-                    {item.concentration} {concUnit}
+        {/* Dilution Factor Display */}
+        {dilutionFactor !== null && (
+          <div className="mt-6 p-4 bg-card border border-accent rounded">
+            <p className="text-xs text-accent/70 tracking-wider mb-1">DILUTION FACTOR</p>
+            <p className="text-2xl font-bold text-accent font-mono">
+              {dilutionFactor.toFixed(4)}
+            </p>
+            <p className="text-xs text-muted-foreground mt-2">
+              Each step is diluted by this factor
+            </p>
+          </div>
+        )}
+
+        {/* Series Results */}
+        {serialSeries.length > 0 && (
+          <div className="mt-6 p-6 bg-card border-2 border-success rounded">
+            <p className="text-xs text-success/70 tracking-wider mb-4">DILUTION SERIES</p>
+            <div className="space-y-2">
+              {serialSeries.map(({ step, concentration }) => (
+                <div 
+                  key={step}
+                  className="flex justify-between items-center p-3 bg-background/50 border border-success/30 rounded"
+                >
+                  <span className="text-success font-mono font-bold">STEP {step}</span>
+                  <span className="text-success font-mono text-lg neon-glow-green">
+                    {concentration.toFixed(4)} {serialConcUnit}
                   </span>
                 </div>
               ))}

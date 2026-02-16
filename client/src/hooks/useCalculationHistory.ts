@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 
 export interface HistoryEntry {
   id: string;
-  type: "mass" | "dilution" | "osmolarity" | "serial_dilution";
+  type: "mass" | "dilution" | "osmolarity" | "serial_dilution" | "multi_osmolarity";
   timestamp: number;
   inputs: Record<string, any>;
   result: string;

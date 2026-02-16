@@ -35,6 +35,7 @@ export default function CalculationHistory({ history, onClear, onDelete }: Props
       case "dilution": return "DILUTION";
       case "osmolarity": return "OSMOLARITY";
       case "serial_dilution": return "SERIAL DIL";
+      case "multi_osmolarity": return "MULTI-OSM";
       default: return type.toUpperCase();
     }
   };
@@ -45,6 +46,7 @@ export default function CalculationHistory({ history, onClear, onDelete }: Props
       case "dilution": return "text-primary";
       case "osmolarity": return "text-terminal-green";
       case "serial_dilution": return "text-accent";
+      case "multi_osmolarity": return "text-accent";
       default: return "text-primary";
     }
   };
