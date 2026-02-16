@@ -4,6 +4,7 @@ Formula: Mass = Concentration × Volume
 */
 
 import { useState } from "react";
+import { useCalculationHistory } from "@/hooks/useCalculationHistory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,6 +16,7 @@ type VolumeUnit = "L" | "mL" | "μL";
 type MassUnit = "kg" | "g" | "mg" | "μg";
 
 export default function MassCalculator() {
+  const { addEntry } = useCalculationHistory();
   const [concentration, setConcentration] = useState<string>("2.5");
   const [concentrationUnit, setConcentrationUnit] = useState<ConcentrationUnit>("mg/mL");
   const [volume, setVolume] = useState<string>("250");
@@ -70,7 +72,15 @@ export default function MassCalculator() {
       finalUnit = "μg";
     }
     
-    setResult({ value: parseFloat(finalMass.toFixed(4)), unit: finalUnit });
+    const resultData = { value: parseFloat(finalMass.toFixed(4)), unit: finalUnit };
+    setResult(resultData);
+    
+    // Add to history
+    addEntry({
+      type: "mass",
+      inputs: { concentration: concValue, concentrationUnit, volume: volValue, volumeUnit },
+      result: `${resultData.value} ${resultData.unit}`
+    });
   };
 
   return (

@@ -6,15 +6,18 @@ Design Philosophy: Retro-Futurism with 1980s Scientific Computing Aesthetic
 - Monospace fonts with slight letter-spacing for digital display aesthetic
 */
 
-import { useState } from "react";
-import { Calculator } from "lucide-react";
+import { useCalculationHistory } from "@/hooks/useCalculationHistory";
+import { Calculator, Droplet } from "lucide-react";
+import { Link } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MassCalculator from "@/components/MassCalculator";
 import DilutionCalculator from "@/components/DilutionCalculator";
 import LabTimer from "@/components/LabTimer";
 import QuickReference from "@/components/QuickReference";
+import CalculationHistory from "@/components/CalculationHistory";
 
 export default function Home() {
+  const { history, clearHistory, deleteEntry } = useCalculationHistory();
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       {/* Background grid pattern */}
@@ -60,6 +63,13 @@ export default function Home() {
               </div>
               
               <div className="flex gap-3">
+                <Link href="/osmolarity">
+                  <button className="flex items-center gap-2 px-4 py-2 border-2 border-accent bg-accent/20 hover:bg-accent/30 transition-colors text-xs font-bold tracking-wider text-accent"
+                    style={{ boxShadow: "0 0 5px var(--color-neon-orange)" }}>
+                    <Droplet className="w-4 h-4" />
+                    OSMOLARITY CALC
+                  </button>
+                </Link>
                 <div className="flex items-center gap-2 px-3 py-2 border border-primary/50 bg-card/50 rounded text-xs">
                   <div className="w-2 h-2 rounded-full bg-terminal-green animate-pulse" />
                   <span className="text-primary">SYSTEM ONLINE</span>
@@ -136,6 +146,17 @@ export default function Home() {
               </div>
               
               <LabTimer />
+            </div>
+          </div>
+
+          {/* Calculation History */}
+          <div className="mt-6">
+            <div className="border-2 border-primary bg-card/80 backdrop-blur-sm p-6 scanlines">
+              <CalculationHistory 
+                history={history} 
+                onClear={clearHistory} 
+                onDelete={deleteEntry} 
+              />
             </div>
           </div>
 
