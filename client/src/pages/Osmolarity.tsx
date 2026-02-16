@@ -567,7 +567,7 @@ export default function Osmolarity() {
         <footer className="border-t-2 border-primary bg-card/80 backdrop-blur-sm mt-12">
           <div className="container py-4">
             <p className="text-center text-xs text-muted-foreground tracking-widest">
-              CHEMLAB PRO v2.1 | OSMOLARITY CALCULATOR | © 2026
+              CHEMLAB PRO v2.2 | OSMOLARITY CALCULATOR | © 2026
             </p>
           </div>
         </footer>
